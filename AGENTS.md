@@ -52,3 +52,8 @@ major release.
 - `itemsFor()` is generic over the parser output; new protocols may publish meta fields until
   added to `SKIP`. `data.error` (parse failure) and `unknown: true` (no parser) messages are dropped.
 - Nothing in the set path is verified on hardware yet except what the `cul` README documents.
+
+## Roadmap
+
+The roadmap — items, decisions (U-n) and the open tasks — is kept in the maintainer's agents repository,
+checked out next to this one as `../she-agent/roadmap-items/cul2mqtt/`. It is not part of this repository.
