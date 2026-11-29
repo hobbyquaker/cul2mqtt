@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.2
+
+### Fixed
+
+- **TCM97001 sensors on a-culfw were not decoded** — a-culfw appends debug output after the
+  telegram (`sF7A009600B;  432: 9552`), and the frame was refused. cul2mqtt now requires cul 1.0.1,
+  which ignores the part after the `;`
+  ([cul#37](https://github.com/hobbyquaker/cul/pull/37), contributed by @Wallmeier — thank you!).
+
 ## 1.2.1
 
 ### Fixed

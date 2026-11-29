@@ -1,6 +1,6 @@
 {
   "name": "cul2mqtt",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Interface between Busware CUL (FS20, EM, HMS, S300TH, FHT, MAX!, ...) and MQTT",
   "type": "module",
   "main": "index.js",
@@ -65,7 +65,7 @@
     ]
   },
   "dependencies": {
-    "cul": "^1.0.0",
+    "cul": "^1.0.1",
     "mqtt-interfaces-core": "^0.15.2"
   },
   "devDependencies": {
