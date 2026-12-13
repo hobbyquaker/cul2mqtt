@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.0.0-rc.0
+
+A release candidate: FHT80b thermostats become Home Assistant climate entities, and cul2mqtt moves to
+cul 2.0 (release candidate), whose FHT fixes change what an FHT command payload means.
+
+### Breaking
+
+- **`cul/set/fht` values are no longer raw hex bytes.** A two-digit payload used to go to the
+  thermostat as a raw byte, so `desired-temp 21` set 16.5 °C (0x21 in half degrees). Temperatures are
+  now always degrees Celsius: `21` is 21 °C. The mode is `AUTO` or `MANU`. A raw byte has to be
+  written as `0x21`; a bare `2A` is refused. Whoever published hex bytes has to change to
+  temperatures or the `0x` form.
+
+### Added
+
+- **FHT80b climate entity in Home Assistant**: setpoint, Auto/Heat mode and the room temperature,
+  assembled from the thermostat's two measurement frames and published as
+  `cul/status/fht/<address>/measured_temp`. It needs `--fht-central`. Thermostats are restored from
+  the retained status at start, so they show up before their next transmission
+  ([#2](https://github.com/hobbyquaker/cul2mqtt/pull/2), contributed by @yasapl — thank you!).
+
+### Fixed
+
+- **FHT commands no longer drop each other.** cul sent the central code before every FHT command,
+  which makes culfw clear its queue of commands waiting for the thermostat; a second command within
+  about two minutes cancelled the first. cul 2.0 sets the code once per connection (found by @yasapl
+  in #2).
+
 ## 1.2.2
 
 ### Fixed
