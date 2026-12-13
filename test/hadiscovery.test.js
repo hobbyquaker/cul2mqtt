@@ -98,6 +98,38 @@ describe('discoveryModel', () => {
         assert.equal(plain.availability[1].val_tpl, "{{ 'online' if value == '1' else 'offline' }}");
     });
 
+    test('FHT80b climate keeps device and sensor IDs and follows mapped topics', () => {
+        const map = {'fht/4d3f': 'office', 'fht/4d3f/desired_temp': 'heating/target'};
+        const items = new Map([
+            ['office/measured_temp', {val: 22.3, raw: 'fht/4d3f/measured_temp'}],
+            ['office/online', {val: 1, raw: 'fht/4d3f/online'}],
+            ['office/rssi', {val: -45, raw: 'fht/4d3f/rssi'}],
+            ['heating/target', {val: 21, raw: 'fht/4d3f/desired_temp'}],
+        ]);
+        const [, previous, previousTarget] = discoveryModel({name: 'bridge', items, map});
+        const [, current, target] = discoveryModel({name: 'bridge', items, map, fhtCentral: '1234'});
+        const {fht80b_climate: climate, ...sensors} = current.components;
+        assert.equal(current.id, previous.id);
+        assert.deepEqual(current.device, previous.device);
+        assert.deepEqual(current.availability, previous.availability);
+        assert.deepEqual(sensors, previous.components);
+        assert.deepEqual(target, previousTarget);
+        assert.equal(climate.current_temperature_topic, 'bridge/status/office/measured_temp');
+        assert.equal(climate.temperature_state_topic, 'bridge/status/heating/target');
+        assert.equal(climate.mode_state_topic, 'bridge/status/office/mode');
+        assert.equal(climate.temperature_command_topic, 'bridge/set/fht/7763/desired-temp');
+        assert.equal(climate.mode_command_topic, 'bridge/set/fht/7763/mode');
+        assert.match(climate.temperature_command_template, /%02X/);
+        assert.equal(climate.optimistic, false);
+        assert.equal(climate.retain, false);
+        assert.deepEqual(climate.modes, ['auto', 'heat']);
+
+        const [, plain] = discoveryModel({name: 'bridge', items, map, fhtCentral: '1234', jsonPayloads: false});
+        assert.equal(plain.components.fht80b_climate.current_temperature_template, undefined);
+        assert.equal(plain.components.fht80b_climate.temperature_state_template, undefined);
+        assert.match(plain.components.fht80b_climate.mode_state_template, /get\(value,/);
+    });
+
     test('splitItem / uidFor', () => {
         assert.deepEqual(splitItem('a/b/c'), {device: 'a/b', field: 'c'});
         assert.deepEqual(splitItem('doorbell'), {device: 'doorbell', field: 'doorbell'});
