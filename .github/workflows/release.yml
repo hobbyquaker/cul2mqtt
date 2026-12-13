@@ -31,7 +31,13 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
-      - run: npm publish --provenance --access public
+      # a pre-release version (2.0.0-rc.0) goes to the dist-tag `next`, never to `latest`
+      - name: Publish to npm
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          case "$VERSION" in *-*) TAG=next ;; *) TAG=latest ;; esac
+          echo "publishing $VERSION with dist-tag $TAG"
+          npm publish --provenance --access public --tag "$TAG"
 
   docker:
     runs-on: ubuntu-latest
@@ -53,7 +59,7 @@ jobs:
           tags: |
             type=semver,pattern={{version}},value=${{ inputs.tag || github.ref_name }}
             type=semver,pattern={{major}}.{{minor}},value=${{ inputs.tag || github.ref_name }}
-            type=raw,value=latest
+            type=raw,value=latest,enable=${{ !contains(inputs.tag || github.ref_name, '-') }}
       - uses: docker/build-push-action@v6
         with:
           context: .
@@ -81,4 +87,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${{ inputs.tag || github.ref_name }}"
-          gh release create "$TAG" --title "$TAG" --notes-file /tmp/notes.md --verify-tag
+          # a tag with a pre-release identifier (v2.0.0-rc.0) is a GitHub pre-release, not the latest release
+          PRERELEASE=""
+          case "$TAG" in *-*) PRERELEASE="--prerelease" ;; esac
+          gh release create "$TAG" --title "$TAG" --notes-file /tmp/notes.md --verify-tag $PRERELEASE
