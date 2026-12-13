@@ -229,8 +229,9 @@ mosquitto_pub -t cul/set/fs20/6C4802 -m '{"cmd": "on-for-timer", "time": 300}'
 ### `cul/set/fht/<device>/<command>`
 
 Sends an FHT command (`desired-temp`, `mode`, `day-temp`, `night-temp`, ... as in
-[culfw](http://culfw.de/commandref.html)); needs `--fht-central <code>`. The payload is the value,
-alternatively JSON `{"cmd": "desired-temp", "value": 21.5}` on `cul/set/fht/<device>`.
+[culfw](http://culfw.de/commandref.html)); needs `--fht-central <code>`. The device is the
+four-digit decimal ELV code accepted by the `cul` library. The payload is the value, alternatively
+JSON `{"cmd": "desired-temp", "value": 21.5}` on `cul/set/fht/<device>`.
 
 ```
 mosquitto_pub -t cul/set/fht/1234/desired-temp -m 21.5
@@ -269,6 +270,16 @@ FS20 is receive-only for the CUL, so actuators cannot be discovered and no switc
 automatically; an FS20 remote appears as a device with one sensor holding the last command.
 `--no-ha-discovery` disables discovery and removes all announcements on startup; `--ha-prefix`
 changes the discovery prefix.
+
+With `--fht-central` configured, the FHT80b also gets a thermostat entity once a complete room
+temperature report is available. The measured temperature is assembled from the two FHT frames
+and published as `cul/status/fht/<address>/measured_temp`. Home Assistant **Auto** uses the
+thermostat's local schedule and **Heat** selects its manual mode. The thermostat card adjusts
+10–30 °C in 0.5 °C steps. The climate entity uses the existing `cul/set/fht` command topics,
+converting the RF address to the decimal ELV code shown on the thermostat. For example,
+`4d3f` maps to `7763`. State comes from thermostat reports and may take time to update after a command. Discovery, including restoration from
+retained MQTT status, does not send setpoints or modes. The CUL central code is configured
+when the first FHT command is sent on a connection.
 
 ## Notes
 
