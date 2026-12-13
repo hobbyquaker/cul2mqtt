@@ -119,7 +119,8 @@ describe('discoveryModel', () => {
         assert.equal(climate.mode_state_topic, 'bridge/status/office/mode');
         assert.equal(climate.temperature_command_topic, 'bridge/set/fht/7763/desired-temp');
         assert.equal(climate.mode_command_topic, 'bridge/set/fht/7763/mode');
-        assert.match(climate.temperature_command_template, /%02X/);
+        assert.equal(climate.temperature_command_template, "{{ '%.1f' | format(value | float) }}");
+        assert.deepEqual([climate.min_temp, climate.max_temp], [5.5, 30.5]);
         assert.equal(climate.optimistic, false);
         assert.equal(climate.retain, false);
         assert.deepEqual(climate.modes, ['auto', 'heat']);

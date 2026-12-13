@@ -28,7 +28,8 @@ major release.
 - `lib/items.js` — pure: parsed cul message → items; map file lookup. Extend `SKIP` / special cases
   here when a protocol publishes garbage.
 - `lib/commands.js` — pure: `set/<parts>` + payload → cul command (FS20, FHT, raw).
-- `lib/hadiscovery.js` — entity map from the seen items; `FIELDS` holds device classes/units.
+- `lib/hadiscovery.js` — entity map from the seen items; `FIELDS` holds device classes/units; the FHT80b climate entity.
+- `lib/fht.js` — FHT helpers: the measured temperature from the low/high frames (stateful, keyed by address), ELV addresses, retained-status restore.
 - `lib/install.js` — core installer with `SupplementaryGroups=dialout`.
 - `config.js` — adapter options on top of the core `parseConfig()`; env prefix `CUL2MQTT_`.
 - `test/` — node:test unit tests for every `lib/` module (`npm test`).

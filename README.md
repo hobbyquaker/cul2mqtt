@@ -233,6 +233,10 @@ Sends an FHT command (`desired-temp`, `mode`, `day-temp`, `night-temp`, ... as i
 four-digit decimal ELV code accepted by the `cul` library. The payload is the value, alternatively
 JSON `{"cmd": "desired-temp", "value": 21.5}` on `cul/set/fht/<device>`.
 
+Temperatures are degrees Celsius (`21`, `21.5`), the mode is `AUTO` or `MANU`. A raw byte is written
+as `0x` and two hex digits (`0x2a`). Since 2.0 a bare two-digit value is no longer a raw byte: `21`
+is 21 °C, and a value like `2A` is refused.
+
 ```
 mosquitto_pub -t cul/set/fht/1234/desired-temp -m 21.5
 ```
@@ -272,14 +276,21 @@ automatically; an FS20 remote appears as a device with one sensor holding the la
 changes the discovery prefix.
 
 With `--fht-central` configured, the FHT80b also gets a thermostat entity once a complete room
-temperature report is available. The measured temperature is assembled from the two FHT frames
-and published as `cul/status/fht/<address>/measured_temp`. Home Assistant **Auto** uses the
-thermostat's local schedule and **Heat** selects its manual mode. The thermostat card adjusts
-10–30 °C in 0.5 °C steps. The climate entity uses the existing `cul/set/fht` command topics,
-converting the RF address to the decimal ELV code shown on the thermostat. For example,
-`4d3f` maps to `7763`. State comes from thermostat reports and may take time to update after a command. Discovery, including restoration from
-retained MQTT status, does not send setpoints or modes. The CUL central code is configured
-when the first FHT command is sent on a connection.
+temperature report is available. The measured temperature is assembled from the two FHT frames and
+published as `cul/status/fht/<address>/measured_temp`. Home Assistant **Auto** uses the thermostat's
+local schedule, **Heat** selects its manual mode. The thermostat card adjusts 5.5–30.5 °C in 0.5 °C
+steps (5.5 is "off", 30.5 is "on" on the thermostat).
+
+- The climate entity uses the `cul/set/fht` command topics above, with the RF address converted to
+  the decimal ELV code shown on the thermostat (`4d3f` becomes `7763`).
+- The thermostat only acts on commands from its central: pair it with the code given as
+  `--fht-central` (on the FHT80b: the `CEnt` setting). The CUL's central code is set once per
+  connection, when the first FHT command is sent.
+- State comes from the thermostat's own reports and can take a few minutes to follow a command.
+- At start, thermostats are restored from the retained `cul/status/fht/<address>/...` topics, so
+  they are announced before they next transmit. Discovery itself never sends setpoints or modes. A
+  thermostat that is gone stays announced until its retained topics are cleared, for example
+  `mosquitto_sub -t 'cul/status/fht/4d3f/#' --remove-retained -W 2`.
 
 ## Notes
 

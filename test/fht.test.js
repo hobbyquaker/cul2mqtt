@@ -1,9 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 
-import {parse} from 'cul/lib/fht.js';
+import {cmd as fhtFrame, parse} from 'cul/lib/fht.js';
 import {commandFor} from '../lib/commands.js';
-import {createFhtSender, fhtElvAddress, fhtMeasuredTemperature, retainedFhtItem} from '../lib/fht.js';
+import {fhtElvAddress, fhtMeasuredTemperature, retainedFhtItem} from '../lib/fht.js';
 
 test('FHT measurements use the raw byte pair, without mixing addresses or reusing a low byte', () => {
     const measurements = new Map();
@@ -32,7 +32,9 @@ test('restore retained FHT status from device and field aliases', () => {
     assert.equal(retainedFhtItem('heating/target', map), 'fht/4d3f/desired_temp');
     assert.equal(retainedFhtItem('office/desired_temp', map), undefined);
     assert.equal(retainedFhtItem('fht/4d3f/mode', map), undefined);
-    assert.equal(retainedFhtItem('fht/4D3F/mode'), 'fht/4D3F/mode');
+    assert.equal(retainedFhtItem('fht/4d3f/mode'), 'fht/4d3f/mode');
+    // the adapter publishes lower-case addresses only: anything else is not one of ours
+    assert.equal(retainedFhtItem('fht/4D3F/mode'), undefined);
     assert.equal(retainedFhtItem('fhttk/1234/open', map), undefined);
 });
 
@@ -43,41 +45,19 @@ test('FHT RF addresses are converted byte by byte to the decimal code shown by t
     assert.equal(fhtElvAddress('64ff'), undefined);
 });
 
-test('one central setup serves existing ELV commands and climate setpoints encoded as hex bytes', async () => {
-    const frames = [];
-    const sender = createFhtSender('1a2b', async (frame) => frames.push(frame));
-    const send = (topic, value) => sender.send(commandFor(topic.split('/'), value));
-
-    await Promise.all([
-        send('fht/7763/desired-temp', '2A'), // 21 °C from the climate template
-        send('fht/7763/mode', 'AUTO'),
-        send('fht/1234', {cmd: 'day-temp', value: 21.5}),
-        send('fht/1234/night-temp', '21'), // Legacy raw byte interpretation
-        send('fht/7763/mode', 'MANU'),
-    ]);
-    assert.deepEqual(frames, ['T011A2B', 'T4D3F412A', 'T4D3F3E00', 'T0C22822B', 'T0C228421', 'T4D3F3E01']);
-
-    sender.reset();
-    await send('fht/7763/desired-temp', '2B'); // 21.5 °C from the climate template
-    assert.deepEqual(frames.slice(-2), ['T011A2B', 'T4D3F412B']);
-});
-
-test('a disconnect during central setup cancels the queued write and the next connection retries setup', async () => {
-    const frames = [];
-    let releaseSetup;
-    const sender = createFhtSender('1234', async (frame) => {
-        frames.push(frame);
-        if (frames.length === 1) {
-            await new Promise((resolve) => {
-                releaseSetup = resolve;
-            });
-        }
-    });
-    const command = commandFor(['fht', '7763', 'mode'], 'MANU');
-    const pending = sender.send(command);
-    sender.reset();
-    releaseSetup();
-    await assert.rejects(pending, /disconnected during FHT central setup/);
-    await sender.send(command);
-    assert.deepEqual(frames, ['T011234', 'T011234', 'T4D3F3E01']);
+test('climate setpoints and modes reach cul as temperatures and mode names', () => {
+    const frame = (topic, value) => {
+        const {device, cmd, value: val} = commandFor(topic.split('/'), value);
+        return fhtFrame('1a2b', device, cmd, val);
+    };
+    // the climate template renders '%.1f'; the core may hand it over as a number
+    assert.equal(frame('fht/7763/desired-temp', '21.0'), 'T4D3F412A');
+    assert.equal(frame('fht/7763/desired-temp', 21), 'T4D3F412A');
+    assert.equal(frame('fht/7763/desired-temp', 14), 'T4D3F411C');
+    assert.equal(frame('fht/7763/desired-temp', '5.5'), 'T4D3F410B');
+    assert.equal(frame('fht/7763/desired-temp', '30.5'), 'T4D3F413D');
+    assert.equal(frame('fht/7763/mode', 'AUTO'), 'T4D3F3E00');
+    assert.equal(frame('fht/7763/mode', 'MANU'), 'T4D3F3E01');
+    // a raw byte has to be written as 0x..
+    assert.equal(frame('fht/1234/night-temp', '0x21'), 'T0C228421');
 });

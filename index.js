@@ -8,7 +8,7 @@ import config from './config.js';
 import pkg from './package.json' with {type: 'json'};
 import {itemsFor, mapItem} from './lib/items.js';
 import {commandFor} from './lib/commands.js';
-import {createFhtSender, fhtMeasuredTemperature, retainedFhtItem} from './lib/fht.js';
+import {fhtMeasuredTemperature, retainedFhtItem} from './lib/fht.js';
 import {discoveryModel} from './lib/hadiscovery.js';
 import {OfflineTracker, timeoutsFromMap} from './lib/offline.js';
 import {handle as handleInstall} from './lib/install.js';
@@ -52,13 +52,6 @@ let discoveryTimer = null;
 let cul = null;
 let lastError = null;
 const fhtMeasurements = new Map();
-const fhtSender = createFhtSender(config.fhtCentral, async (frame) => {
-    if (!cul?.connected) {
-        throw new Error('cul not connected');
-    }
-    log.debug('cul > FHT', frame);
-    await cul.write(frame);
-});
 
 const culLabel = config.host ? `${config.host}:${config.port}` : config.serialport;
 
@@ -182,7 +175,12 @@ async function handleSet(parts, value, topic) {
             log.debug('cul > FS20', command.housecode, command.address, command.cmd, command.time);
             return cul.cmd('FS20', command.housecode, command.address, command.cmd, command.time);
         case 'fht':
-            return fhtSender.send(command);
+            if (!config.fhtCentral) {
+                throw new Error('set/fht needs --fht-central');
+            }
+            log.debug('cul > FHT', config.fhtCentral, command.device, command.cmd, command.value);
+            // cul sets the central code (housecode) once per connection, not before every command
+            return cul.cmd('FHT', config.fhtCentral, command.device, command.cmd, command.value);
         case 'raw':
             log.debug('cul > raw', command.data);
             return cul.write(command.data);
@@ -229,7 +227,6 @@ function connect() {
     cul.on('data', onData);
 
     cul.on('close', () => {
-        fhtSender.reset();
         fhtMeasurements.clear();
         if (adapter.shuttingDown) {
             return;
