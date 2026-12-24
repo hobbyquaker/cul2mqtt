@@ -1,9 +1,11 @@
 # Changelog
 
-## 2.0.0-rc.0
+## 2.0.0
 
-A release candidate: FHT80b thermostats become Home Assistant climate entities, and cul2mqtt moves to
-cul 2.0 (release candidate), whose FHT fixes change what an FHT command payload means.
+Unchanged from 2.0.0-rc.0, on the final cul 2.0.0. FHT80b thermostats become Home Assistant climate
+entities, and cul2mqtt moves to cul 2.0, whose FHT fixes change what an FHT command payload means.
+The only other change is in the lockfile: `ws` 8.23.4 and `ip-address` 10.7.8 (both come with the MQTT
+client), which clears the `npm audit` findings for the installed package and the Docker image.
 
 ### Breaking
 
